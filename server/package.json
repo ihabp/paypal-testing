@@ -1,0 +1,27 @@
+{
+  "name": "server",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "paypal:setup": "tsx src/scripts/setup-paypal.ts",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.4",
+    "@paypal/paypal-server-sdk": "^2.5.0",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "@hono/cli": "^1.0.0",
+    "@types/node": "^26.1.1",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2"
+  }
+}
