@@ -8,22 +8,22 @@ import {
   readPlanMap,
   readSubscription,
   writeSubscription,
-  type SubscriptionStatus,
   type WorkspaceSubscription,
+  type SubscriptionStatus,
 } from "../store.js";
+import { SubscriptionStatus as PayPalSubScriptionStatus, type Subscription } from "@paypal/paypal-server-sdk";
 
 const billing = new Hono();
 
-const { SubscriptionStatus: PP } = paypal;
 
 function statusFromPayPal(
-  status: paypal.SubscriptionStatus | undefined,
+  status: PayPalSubScriptionStatus | undefined,
 ): SubscriptionStatus {
   switch (status) {
-    case PP.Active:
-    case PP.Approved:
+    case PayPalSubScriptionStatus.Active:
+    case PayPalSubScriptionStatus.Approved:
       return "active";
-    case PP.Suspended:
+    case PayPalSubScriptionStatus.Suspended:
       return "suspended";
     default:
       return "cancelled";
@@ -31,11 +31,11 @@ function statusFromPayPal(
 }
 
 /** Copies PayPal's view of the subscription onto the workspace record. */
-function applyPayPal(
+async function applyPayPal(
   sub: WorkspaceSubscription,
-  pp: paypal.Subscription,
-): WorkspaceSubscription {
-  const plan = pp.planId ? findPlanByPayPalId(pp.planId) : null;
+  pp: Subscription,
+): Promise<WorkspaceSubscription>{
+  const plan = pp.planId ? await findPlanByPayPalId(pp.planId) : null;
   return {
     ...sub,
     ...(plan ?? {}),
@@ -51,9 +51,9 @@ function applyPayPal(
 
 /** Re-reads the current subscription from PayPal so state is right even without webhooks. */
 async function syncFromPayPal(): Promise<WorkspaceSubscription> {
-  const sub = readSubscription();
+  const sub = await readSubscription();
   if (!paypalConfigured || !sub.paypal) return sub;
-  const next = applyPayPal(
+  const next = await applyPayPal(
     sub,
     await paypal.getSubscription(sub.paypal.subscriptionId),
   );
@@ -61,8 +61,8 @@ async function syncFromPayPal(): Promise<WorkspaceSubscription> {
   return next;
 }
 
-billing.get("/config", (c) => {
-  const { plans } = readPlanMap();
+billing.get("/config", async (c) => {
+  const { plans } = await readPlanMap();
   return c.json({
     configured: paypalConfigured,
     clientId: env.paypal.clientId,
@@ -86,7 +86,7 @@ billing.post("/subscription/checkout", async (c) => {
   if (!isPaidPlanId(planId) || !isInterval(interval))
     return c.json({ error: "Unknown plan" }, 400);
 
-  const paypalPlanId = readPlanMap().plans[`${planId}:${interval}`];
+  const paypalPlanId = (await readPlanMap()).plans[`${planId}:${interval}`];
   if (!paypalPlanId)
     return c.json(
       { error: "Plan not set up in PayPal. Run `pnpm paypal:setup`." },
@@ -115,13 +115,13 @@ billing.post("/subscription/confirm", async (c) => {
     return c.json({ error: "Subscription belongs to another workspace" }, 403);
   if (!pp.planId || !findPlanByPayPalId(pp.planId))
     return c.json({ error: "Unknown PayPal plan" }, 400);
-  if (pp.status !== PP.Active && pp.status !== PP.Approved) {
+  if (pp.status !== PayPalSubScriptionStatus.Active && pp.status !== PayPalSubScriptionStatus.Approved) {
     return c.json({ error: `Subscription is ${pp.status}, not active` }, 409);
   }
 
-  const current = readSubscription();
+  const current = await readSubscription();
   const old = current.paypal;
-  const next = applyPayPal(current, pp);
+  const next = await applyPayPal(current, pp);
 
   if (old && old.subscriptionId !== pp.id) {
     next.previousSubscriptionIds = [
@@ -182,7 +182,7 @@ billing.post("/subscription/cancel", async (c) => {
 /** Billing history: PayPal transactions across the current and earlier subscriptions. */
 billing.get("/invoices", async (c) => {
   if (!paypalConfigured) return c.json([]);
-  const sub = readSubscription();
+  const sub = await readSubscription();
   const ids = [
     ...sub.previousSubscriptionIds,
     ...(sub.paypal ? [sub.paypal.subscriptionId] : []),
@@ -247,10 +247,10 @@ webhooks.post("/paypal", async (c) => {
     ? event.resource.id
     : event.resource.billing_agreement_id;
 
-  const current = readSubscription();
+  const current = await readSubscription();
   if (subscriptionId && current.paypal?.subscriptionId === subscriptionId) {
     writeSubscription(
-      applyPayPal(current, await paypal.getSubscription(subscriptionId)),
+      await applyPayPal(current, await paypal.getSubscription(subscriptionId)),
     );
   }
 
