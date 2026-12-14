@@ -47,7 +47,7 @@ export async function findPlanByPayPalId(
   return null;
 }
 
-
+// dummy workspaceIDs
 export const WORKSPACE_ID = "ws_brewly";
 
 export type SubscriptionStatus = "active" | "suspended" | "cancelled";

@@ -1,0 +1,34 @@
+services:
+  api:
+    build:
+      context: server
+      dockerfile: ./server/Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - server/.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    volumes:
+      - api-data:/app/data
+    networks:
+      - app-net
+    restart: unless-stopped
+  web:
+    build:
+      context: webapp
+      dockerfile: ./webapp/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    networks:
+      - app-net
+    restart: unless-stopped
+  volumes:
+    api-data:
+  networks:
+    app-net:
