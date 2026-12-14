@@ -1,0 +1,22 @@
+{
+  "services": {
+    "api": {
+      "root": "server",
+      "entrypoint": "./server/Dockerfile"
+    },
+    "web": {
+      "root": "webapp",
+      "entrypoint": "./webapp/Dockerfile"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": { "service": "api" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "web" }
+    }
+  ]
+}
