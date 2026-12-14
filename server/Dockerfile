@@ -3,7 +3,7 @@
 FROM node:26-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+RUN npm install -g corepack && corepack enable
 
 # our working directory throughout. stay in this one for the next steps.
 WORKDIR /app
